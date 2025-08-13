@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="th">
+    
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CMD Tutor — หน้าเริ่มต้น</title>
+  <meta name="theme-color" content="#38bdf8" />
+  <style>
+    :root{
+      --bg1:#0b1226; --bg2:#0f172a; --text:#e6edf7; --muted:#9fb0c7;
+      --border:#1f2a44; --accent:#38bdf8;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{
+      margin:0;font-family:var(--sans);color:var(--text);
+      background:
+        radial-gradient(1100px 700px at 20% 0%, #162a59 0%, transparent 50%),
+        radial-gradient(800px 600px at 80% 20%, #0b3b4f 0%, transparent 50%),
+        linear-gradient(180deg,var(--bg1),var(--bg2) 60%, var(--bg1));
+    }
+    .wrap{max-width:1100px;margin:auto;padding:24px}
+    header{display:grid;gap:24px;grid-template-columns:1.2fr .8fr;align-items:center}
+    @media(max-width:960px){header{grid-template-columns:1fr}}
+    .badge{display:inline-flex;gap:8px;align-items:center;padding:6px 12px;border-radius:999px;font-size:12px;background:#052e1a;border:1px solid #0b4c3a;color:#a7f3d0}
+    h1{font-size:44px;margin:12px 0 6px}
+    p.lead{color:var(--muted);margin:0 0 14px}
+    .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+    .chip{border:1px solid var(--border);background:#0a1328;color:#cfe6ff;padding:6px 10px;border-radius:12px;font-size:12px}
+    .card{background:rgba(12,20,45,.55);backdrop-filter:blur(10px);border:1px solid var(--border);border-radius:20px;padding:20px;box-shadow:0 12px 40px #0006}
+    .cta-wrap{position:relative;display:inline-block}
+    .cta{
+      font-weight:800;font-size:22px;letter-spacing:.2px;cursor:pointer;border:none;border-radius:16px;
+      padding:18px 30px;color:#002033;background:linear-gradient(135deg,#38bdf8,#60c3ff 40%,#66e0a3 105%);
+      box-shadow:0 18px 45px rgba(56,189,248,.28), inset 0 0 0 1px rgba(255,255,255,.06);
+      transition:.2s transform,.2s filter;
+    }
+    .cta:hover{transform:translateY(-2px) scale(1.01);filter:saturate(1.08)}
+    .ripples{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:18px}
+    .ripple{position:absolute;width:18px;height:18px;border-radius:50%;transform:translate(-50%,-50%);
+      background:radial-gradient(circle,rgba(255,255,255,.5),transparent 60%);animation:rip .7s ease-out forwards}
+    @keyframes rip{to{opacity:0;transform:translate(-50%,-50%) scale(12)}}
+    kbd{font-family:var(--mono);background:#0b1226;border:1px solid #1f2a44;color:#9ad1ff;padding:2px 6px;border-radius:6px}
+    .hint{color:#9fb0c7;font-size:12px;margin-top:6px}
+    .terminal{font-family:var(--mono);border:1px solid #14223c;background:#061024;color:#d8e7ff;border-radius:16px;padding:18px;height:260px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.02),0 8px 28px #0006}
+    .row{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prompt{color:#7dd3fc}.blink{border-right:2px solid #7dd3fc;animation:blink 1s step-end infinite}@keyframes blink{50%{border-color:transparent}}
+    .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .mini{background:#0a1328;border:1px solid #1f2a44;color:#cfe6ff;padding:8px 12px;border-radius:10px;text-decoration:none}
+    .mini:hover{border-color:#2b3f66}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <span class="badge">ออฟไลน์ 100% • พร้อมสอนทันที</span>
+        <h1>CMD Tutor</h1>
+        <p class="lead">คอร์ส <b>Command Prompt</b> สำหรับผู้เริ่มต้น — ทดลองในแลบจำลอง + แบบทดสอบสุ่ม (เกณฑ์ผ่าน 70%) + ใบประกาศ</p>
+
+        <div class="card">
+          <div class="chips">
+            <span class="chip">dir</span><span class="chip">cd</span><span class="chip">md/mkdir</span>
+            <span class="chip">copy</span><span class="chip">xcopy</span><span class="chip">del</span>
+            <span class="chip">type</span><span class="chip">ver</span><span class="chip">help</span>
+          </div>
+
+          <div class="cta-wrap">
+            <button class="cta" id="start">🚀 เริ่มบทเรียน Command Prompt</button>
+            <div id="ripples" class="ripples"></div>
+          </div>
+          <div class="hint">กด <kbd>Enter</kbd> หรือ <kbd>Space</kbd> ก็เริ่มได้</div>
+
+          <div class="links">
+            <a class="mini" href="cmd-tutor.html">ไปหน้าเรียนโดยตรง</a>
+            <button class="mini" id="toggle-contrast" type="button">High Contrast</button>
+            <button class="mini" id="toggle-readable" type="button">ฟอนต์อ่านง่าย</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="terminal" aria-hidden="true">
+        <div class="row"><span class="prompt">C:\Users\Student&gt;</span> ver</div>
+        <div class="row">Microsoft Windows [Version 10.0.19045]</div>
+        <div class="row"><span class="prompt">C:\Users\Student&gt;</span> echo Hello World</div>
+        <div class="row">Hello World</div>
+        <div class="row"><span class="prompt">C:\Users\Student&gt;</span> dir /w</div>
+        <div class="row">[DOCS]  [LAB]  readme.txt  welcome.txt  tools.bat</div>
+        <div class="row"><span class="prompt">C:\Users\Student\LAB&gt;</span> type guide.txt</div>
+        <div class="row">- ฝึกใช้: dir, cd, md, copy, del</div>
+        <div class="row"><span class="prompt">C:\Users\Student\LAB&gt;</span><span class="blink"></span></div>
+      </div>
+    </header>
+
+    <footer style="margin-top:20px;color:#9fb0c7;font-size:12px">
+      © CMD Tutor — index.html • เปิดด้วย Chrome/Edge เพื่อเอฟเฟกต์ครบถ้วน
+    </footer>
+  </div>
+
+<script>
+  const btn = document.getElementById('start');
+  const rip = document.getElementById('ripples');
+
+  function go(){ btn.style.filter='brightness(1.08)'; btn.style.transform='translateY(-1px) scale(1.015)'; setTimeout(()=>location.href='cmd-tutor.html',160); }
+  btn.addEventListener('click', (e)=>{
+    const r = btn.getBoundingClientRect(); const x=e.clientX-r.left, y=e.clientY-r.top;
+    const dot=document.createElement('span'); dot.className='ripple'; dot.style.left=x+'px'; dot.style.top=y+'px'; rip.appendChild(dot);
+    setTimeout(()=>dot.remove(),700); go();
+  });
+  document.addEventListener('keydown', e=>{
+    const t=(e.target.tagName||'').toLowerCase(); if(t==='input'||t==='textarea') return;
+    if(e.key==='Enter'||e.code==='Space'){ e.preventDefault(); go(); }
+  });
+
+  document.getElementById('toggle-contrast').onclick=()=>document.documentElement.classList.toggle('hc');
+  document.getElementById('toggle-readable').onclick=()=>document.documentElement.classList.toggle('readable');
+</script>
+</body>
+</html>

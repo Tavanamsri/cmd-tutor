@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CMD Tutor — ระบบการสอน Command Prompt (ออฟไลน์)</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#111827ee; --text:#e5e7eb; --muted:#94a3b8;
+    --accent:#22c55e; --accent-2:#38bdf8; --border:#1f2937; --card:#0a1124;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", Arial, "Helvetica Neue";
+  }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;font-family:var(--sans);color:var(--text);background:linear-gradient(180deg,#0b1226,#0f172a 60%,#0b1226)}
+  .container{max-width:1100px;margin:auto;padding:24px}
+  header.hero{display:grid;gap:16px;grid-template-columns:1.4fr .9fr;align-items:center}
+  @media (max-width:900px){header.hero{grid-template-columns:1fr}}
+  .badge{display:inline-flex;gap:8px;align-items:center;background:#052e1a;border:1px solid #134e4a;color:#a7f3d0;padding:6px 10px;border-radius:999px;font-size:12px}
+  .title{font-size:40px;line-height:1.1;margin:8px 0}
+  .subtitle{color:var(--muted);margin-bottom:16px}
+  .panel{background:linear-gradient(180deg,#0d1327,#0a1021);border:1px solid var(--border);border-radius:18px;padding:18px;box-shadow:0 8px 30px #0006}
+  .grid{display:grid;gap:16px}
+  .grid.cols-3{grid-template-columns:repeat(3,1fr)}
+  .grid.cols-2{grid-template-columns:repeat(2,1fr)}
+  @media (max-width:900px){.grid.cols-3,.grid.cols-2{grid-template-columns:1fr}}
+  .chip{display:inline-block;border:1px solid var(--border);background:#0b1226;padding:6px 10px;border-radius:10px;color:#cbd5e1;font-size:12px;cursor:pointer}
+  .chip.active{outline:2px solid #38bdf8}
+  .k{font-family:var(--mono);background:#0a0f1f;border:1px solid #14213d;padding:.2em .45em;border-radius:6px}
+  .btn{
+    appearance:none;border:1px solid var(--border);background:#0a0f1f;color:#e5e7eb;border-radius:10px;
+    padding:10px 14px;font-weight:600;cursor:pointer;transition:.15s;box-shadow:inset 0 -2px #0005
+  }
+  .btn:hover{transform:translateY(-1px);border-color:#334155}
+  .btn:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+  .btn.success{background:#012a18;border-color:#065f46;color:#a7f3d0}
+  .btn.warn{background:#3d2500;border-color:#7c2d12;color:#fed7aa}
+  input[type="text"], select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0a0f1f;color:#e5e7eb}
+  input[type="text"]:focus-visible, select:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+  .muted{color:var(--muted)}
+  .code{font-family:var(--mono);background:#0a0f1f;border:1px dashed #1f2937;border-radius:12px;padding:10px;position:relative;overflow:auto}
+  .copy{position:absolute;top:6px;right:6px;font-size:12px;border:1px solid #334155;background:#061226;color:#cfe6ff;border-radius:8px;padding:4px 8px;cursor:pointer;z-index:1}
+  .terminal{font-family:var(--mono);background:#050a16;border:1px solid #0b1226;border-radius:12px;padding:12px;height:260px;overflow:auto}
+  .prompt{color:#60a5fa}.out{color:#e5e7eb}
+  .cmd{display:flex;gap:10px;align-items:center}
+  .cmd input{flex:1}
+  .card{border:1px solid var(--border);border-radius:16px;background:#0a1124;padding:16px}
+  .table{width:100%;border-collapse:collapse}
+  .table th,.table td{padding:10px;border-bottom:1px solid #1f2937;text-align:left;vertical-align:top}
+  .table th{color:#a7f3d0}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid #1f2937;background:#07122a;color:#93c5fd}
+  .ok{color:#34d399}.no{color:#f87171}.hidden{display:none}
+  .score{font-size:28px}
+
+  /* ปุ่มลอย */
+  .fab{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:10px;z-index:10;pointer-events:none}
+  .fab .btn{border-radius:999px;padding:12px 14px;pointer-events:auto}
+
+  /* Toast */
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0a1328;border:1px solid #1f2a44;color:#cfe6ff;padding:8px 12px;border-radius:10px;opacity:0;transition:opacity .2s, transform .2s;z-index:20}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px)}
+
+  /* โหมดพิมพ์ชีตสรุป */
+  @media print{
+    header, footer, #lab, #quiz, .fab, .toast { display:none !important; }
+    #ref { display:block !important; }
+    body{ background:#fff; color:#000 }
+    .panel, .card{ border:1px solid #000 !important; box-shadow:none !important; }
+    .copy{display:none}
+  }
+
+  /* Quiz Lock Overlay */
+  .lockwrap{position:relative}
+  .locked::after{
+    content:"แบบทดสอบถูกล็อกโดยครู"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:#0008; color:#fff; font-weight:700; backdrop-filter:blur(2px); border-radius:18px;
+  }
+</style>
+</head>
+
+<body>
+  <div class="container">
+    <header class="hero">
+      <div>
+        <span class="badge">ออฟไลน์ 100% • ไม่ต้องใช้อินเทอร์เน็ต</span>
+        <h1 class="title">CMD Tutor — <span class="pill">Command Prompt</span></h1>
+        <p class="subtitle">
+          สำรวจโฟลเดอร์ จัดการไฟล์ แลบจำลอง + แบบทดสอบสุ่ม (เกณฑ์ผ่านกำหนดได้) + พิมพ์ใบประกาศ
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn" type="button" onclick="scrollToId('ref')">📚 คู่มือคำสั่ง</button>
+          <button class="btn" type="button" onclick="scrollToId('lab')">💻 แลบจำลอง</button>
+          <button class="btn success" type="button" onclick="scrollToId('quiz')">📝 ทำแบบทดสอบ</button>
+          <a class="btn" href="index.html" role="button">🏠 หน้าแรก</a>
+          <a class="btn" href="teacher.html" role="button">🧑‍🏫 Teacher Console</a>
+          <a class="btn" href="student.html" role="button">📊 Dashboard</a>
+          <a class="btn" href="quests.html" role="button">🏆 Quest</a>
+          <a class="btn" href="sandbox.html" role="button">🗂️ Sandbox+</a>
+        </div>
+        <p class="muted" id="cfgLine" style="margin-top:6px"></p>
+      </div>
+      <div class="panel">
+        <h3 style="margin:0 0 8px">คำสั่งที่จะได้เรียน</h3>
+        <div id="chips" style="display:flex;gap:8px;flex-wrap:wrap">
+          <span class="chip active" data-cat="">ทั้งหมด</span>
+          <span class="chip" data-cat="Navigation">Navigation</span>
+          <span class="chip" data-cat="File/Folder">File/Folder</span>
+          <span class="chip" data-cat="Info">Info</span>
+          <span class="chip" data-cat="System">System</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Reference -->
+    <section id="ref" style="margin-top:30px">
+      <h2>📚 คู่มือคำสั่ง (ค้นหา/คัดลอกตัวอย่าง)</h2>
+      <div class="panel">
+        <div class="grid cols-2">
+          <div>
+            <label class="muted" for="search">ค้นหา</label>
+            <input id="search" type="text" placeholder="เช่น dir, copy, time" />
+          </div>
+          <div>
+            <label class="muted" for="cat">เลือกหมวด</label>
+            <select id="cat">
+              <option value="">ทั้งหมด</option>
+              <option>Navigation</option>
+              <option>File/Folder</option>
+              <option>Info</option>
+              <option>System</option>
+            </select>
+          </div>
+        </div>
+        <div style="overflow:auto;margin-top:12px">
+          <table class="table" id="cmd-table" aria-live="polite"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lab -->
+    <section id="lab" style="margin-top:30px">
+      <h2>💻 แลบจำลอง (มี History + Autocomplete)</h2>
+      <div class="grid cols-2">
+        <div class="card">
+          <p class="muted">
+            ใช้ <span class="k">↑</span>/<span class="k">↓</span> เรียกคำสั่งก่อนหน้า • กด <span class="k">Tab</span> เติมคำสั่งพื้นฐาน<br>
+            ตัวอย่าง: <span class="k">dir</span>, <span class="k">cd ..</span>, <span class="k">cls</span>, <span class="k">md</span>, <span class="k">type</span>, <span class="k">ver</span>, <span class="k">time</span>, <span class="k">date</span>, <span class="k">help</span>, <span class="k">exit</span>
+          </p>
+          <div class="terminal" id="term" role="region" aria-label="ผลลัพธ์คำสั่ง"></div>
+          <div class="cmd" style="margin-top:10px">
+            <span class="k">C:\Users\Student&gt;</span>
+            <input id="in" type="text" autocomplete="off" placeholder="พิมพ์คำสั่งแล้วกด Enter • กด Tab เพื่อเติมคำสั่ง" />
+            <button class="btn" type="button" id="runBtn">Run</button>
+          </div>
+        </div>
+
+        <!-- ใบงาน (สุ่ม 10 ข้อ) -->
+        <div class="card">
+          <h3 style="margin-top:0">คำใบ้งาน (Practice) — สุ่ม 10 ข้อ</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <button class="btn" type="button" id="btnShuffleEx">สุ่มใบงานใหม่</button>
+            <button class="btn warn" type="button" id="btnResetEx">เริ่มทำใหม่</button>
+            <span class="muted" id="exStatus">ทำเสร็จ 0/10</span>
+          </div>
+          <ol id="exerciseList" style="line-height:1.8"></ol>
+          <p class="muted" style="margin-top:8px">* ใบงานเป็นการฝึกพิมพ์คำสั่งในแลบจำลอง ไม่แตะไฟล์จริงของเครื่อง</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz -->
+    <section id="quiz" style="margin-top:30px">
+      <h2>📝 แบบทดสอบท้ายบท (สุ่มชุด)</h2>
+      <div class="panel lockwrap" id="quizWrap">
+        <form id="qform"></form>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn success" type="button" id="btnGrade">ตรวจข้อสอบ</button>
+          <button class="btn" type="button" id="btnNewQuiz">สุ่มชุดใหม่</button>
+          <button class="btn" type="button" id="btnResetQuiz">เริ่มทำใหม่</button>
+          <button class="btn" type="button" id="btnCert">พิมพ์ใบประกาศนียบัตร</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:8px">
+          <span id="result" class="score" aria-live="polite"></span>
+          <span id="status" class="muted"></span>
+        </div>
+        <p class="muted" id="quizHint" style="margin-top:6px"></p>
+      </div>
+    </section>
+
+    <footer style="margin:40px 0 10px;color:#94a3b8;text-align:center">
+      สงวนลิขสิทธิ์ © CMD Tutor – ใช้ในชั้นเรียน/ออฟไลน์
+    </footer>
+  </div>
+
+  <!-- ปุ่มลอย -->
+  <div class="fab" aria-hidden="true">
+    <button class="btn" type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})">⬆️ บนสุด</button>
+    <button class="btn" type="button" onclick="window.print()">🖨️ พิมพ์ชีตสรุป</button>
+    <a class="btn" role="button" href="index.html">🏠</a>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+  /* ---------- Config from Teacher Console ---------- */
+  const CFG = {
+    PASS: parseInt(localStorage.getItem('cmdTutorPassThreshold')||'70',10),
+    QCOUNT: parseInt(localStorage.getItem('cmdTutorQCount')||'10',10),
+    DEMO: localStorage.getItem('cmdTutorDemo') === '1',
+    LOCK: localStorage.getItem('cmdTutorLockQuiz') === '1'
+  };
+  document.getElementById('cfgLine').textContent =
+    `เกณฑ์ผ่าน: ${CFG.PASS}% • จำนวนข้อสุ่ม: ${CFG.QCOUNT} • โหมดเดโม: ${CFG.DEMO?'เปิด':'ปิด'} • สถานะข้อสอบ: ${CFG.LOCK?'ล็อก':'ปลดล็อก'}`;
+
+  /* ---------- Utilities ---------- */
+  function showToast(msg){
+    const el=document.getElementById('toast');
+    el.textContent=msg; el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t=setTimeout(()=>el.classList.remove('show'),1400);
+  }
+  function scrollToId(id){
+    const el=document.getElementById(id);
+    if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function on(el, ev, fn){ el && el.addEventListener(ev, fn, {passive:false}); }
+  function debounce(fn,ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn.apply(null,a),ms); }; }
+  function escapeHtmlAttr(s){ return String(s).replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/&/g,'&amp;').replace(/'/g,'&#39;'); }
+
+  /* ---------- Command Catalog (พื้นฐาน) ---------- */
+  const COMMANDS = [
+    {name:'dir',cat:'Navigation',syn:'แสดงรายการไฟล์และโฟลเดอร์',ex:['dir','dir /p','dir /w'],note:'ใช้ /p เพื่อเลื่อนทีละหน้า /w เพื่อหลายคอลัมน์'},
+    {name:'cd',cat:'Navigation',syn:'เปลี่ยนโฟลเดอร์',ex:['cd ..','cd \\','cd Documents'],note:'cd .. = ย้อนหนึ่งขั้น, cd \\ = root'},
+    {name:'cls',cat:'Navigation',syn:'ล้างหน้าจอ',ex:['cls'],note:'ทำให้พื้นที่ทำงานโล่ง'},
+    {name:'md/mkdir',cat:'File/Folder',syn:'สร้างโฟลเดอร์',ex:['md Work','mkdir ProjectA'],note:'md และ mkdir ทำงานเหมือนกัน'},
+    {name:'rd/rmdir',cat:'File/Folder',syn:'ลบโฟลเดอร์',ex:['rmdir /S /Q Old'],note:'/S ลบทั้งโฟลเดอร์ย่อย /Q ไม่ถามยืนยัน'},
+    {name:'copy',cat:'File/Folder',syn:'คัดลอกไฟล์',ex:['copy a.txt D:\\Backup'],note:'คัดลอกเฉพาะไฟล์'},
+    {name:'xcopy',cat:'File/Folder',syn:'คัดลอกโฟลเดอร์จำนวนมาก',ex:['xcopy C:\\Work D:\\Backup /E /I'],note:'/E คัดลอกโฟลเดอร์ย่อย /I ถือว่าเป็นโฟลเดอร์'},
+    {name:'move',cat:'File/Folder',syn:'ย้ายไฟล์/โฟลเดอร์',ex:['move a.txt D:\\Work'],note:'ใช้จัดระเบียบไฟล์'},
+    {name:'del',cat:'File/Folder',syn:'ลบไฟล์',ex:['del a.txt','del *.log'],note:'ลบแล้วไม่เข้าถังขยะ โปรดระวัง'},
+    {name:'ren',cat:'File/Folder',syn:'เปลี่ยนชื่อไฟล์',ex:['ren old.txt new.txt'],note:'ใช้กับชื่อไฟล์/นามสกุล'},
+    {name:'type',cat:'Info',syn:'แสดงเนื้อหาไฟล์ข้อความ',ex:['type readme.txt'],note:'เหมาะกับไฟล์ .txt'},
+    {name:'more',cat:'Info',syn:'แสดงผลทีละหน้า',ex:['type readme.txt | more'],note:'ใช้พ่วงกับคำสั่งอื่น'},
+    {name:'ver',cat:'Info',syn:'แสดงเวอร์ชัน Windows',ex:['ver'],note:''},
+    {name:'time/date',cat:'Info',syn:'แสดงหรือแก้ไขเวลา/วันที่',ex:['time','date'],note:'กด Enter เพื่อดูอย่างเดียว'},
+    {name:'help',cat:'System',syn:'แสดงรายการคำสั่ง/วิธีใช้',ex:['help','help copy'],note:'help + ชื่อคำสั่ง เพื่อดูรายละเอียด'},
+    {name:'exit',cat:'System',syn:'ปิดหน้าต่าง CMD',ex:['exit'],note:''},
+    {name:'path',cat:'System',syn:'แสดง PATH ของระบบ',ex:['path'],note:'ช่วยดีบักปัญหาคำสั่งไม่พบ'},
+    {name:'title',cat:'System',syn:'ตั้งชื่อหน้าต่าง CMD',ex:['title My Console'],note:'ช่วยแยกหลายหน้าต่าง'},
+    {name:'color',cat:'System',syn:'เปลี่ยนสีตัวอักษร/พื้นหลัง',ex:['color 0A'],note:'ดูตารางสีด้วยคำสั่ง color /?'},
+  ];
+
+  /* ---------- Safe vs Dangerous (เพิ่มความปลอดภัย) ---------- */
+  const SAFE_CMDS = [
+    // พื้นฐาน
+    'dir','cd','cls','md','mkdir','type','ver','time','date','help','exit','path','title','color','more',
+    // อ่านระบบ/เครือข่าย (จำลองเท่านั้น)
+    'echo','hostname','whoami','chcp','systeminfo','ipconfig','ping','arp','tasklist','tree','find','findstr','sort','fc','set'
+  ];
+  const DANGEROUS_PREFIX = [
+    'del ','erase','format','diskpart','shutdown','reg','taskkill','sc','netsh',
+    'net user','net localgroup','cipher','takeown','icacls','bcdedit','sfc','dism',
+    'gpupdate','wmic','powershell','start ','attrib +','rd /s','rmdir /s'
+  ];
+  function isDangerous(line){
+    const L = line.trim().toLowerCase();
+    return DANGEROUS_PREFIX.some(p=> L.startsWith(p));
+  }
+  function isWhitelisted(line){
+    const cmd = (line.split(' ')[0]||'').toLowerCase();
+    return SAFE_CMDS.includes(cmd);
+  }
+
+  /* ---------- เติมคำสั่งเสริมในคู่มือ ---------- */
+  COMMANDS.push(
+    {name:'echo',cat:'Info',syn:'แสดงข้อความ (จำลอง)',ex:['echo Hello'],note:'ใช้สาธิตการรีไดเร็กต์ได้ แต่หน้านี้ไม่เขียนไฟล์จริง'},
+    {name:'hostname',cat:'Info',syn:'ชื่อเครื่อง (จำลอง)',ex:['hostname'],note:''},
+    {name:'whoami',cat:'Info',syn:'ผู้ใช้ปัจจุบัน (จำลอง)',ex:['whoami'],note:''},
+    {name:'chcp',cat:'System',syn:'ดูโค้ดเพจ (จำลอง)',ex:['chcp'],note:''},
+    {name:'systeminfo',cat:'Info',syn:'สรุประบบ (จำลอง)',ex:['systeminfo'],note:''},
+    {name:'ipconfig',cat:'Info',syn:'เครือข่าย (จำลอง)',ex:['ipconfig','ipconfig /all'],note:''},
+    {name:'ping',cat:'Info',syn:'ทดสอบเครือข่าย (จำลอง)',ex:['ping 8.8.8.8'],note:'ไม่ต้องมีอินเทอร์เน็ตจริง'},
+    {name:'arp',cat:'Info',syn:'ARP table (จำลอง)',ex:['arp -a'],note:''},
+    {name:'tasklist',cat:'Info',syn:'โปรเซส (จำลอง)',ex:['tasklist'],note:''},
+    {name:'tree',cat:'Navigation',syn:'โครงสร้างโฟลเดอร์ (จำลอง)',ex:['tree'],note:''},
+    {name:'find',cat:'Info',syn:'ค้นหาในไฟล์ (จำลอง)',ex:['find "text" readme.txt'],note:''},
+    {name:'findstr',cat:'Info',syn:'ค้นหาแบบ regex (จำลอง)',ex:['findstr /i hello *.txt'],note:''},
+    {name:'sort',cat:'Info',syn:'เรียงบรรทัด (จำลอง)',ex:['type readme.txt | sort'],note:''},
+    {name:'fc',cat:'Info',syn:'เปรียบเทียบไฟล์ (จำลอง)',ex:['fc a.txt b.txt'],note:''},
+    {name:'set',cat:'System',syn:'ดูตัวแปรแวดล้อม (จำลอง)',ex:['set'],note:'ไม่แก้จริง'}
+  );
+
+  /* ---------- Render ตารางคู่มือ ---------- */
+  const chips = document.getElementById('chips');
+  on(chips,'click', e=>{
+    const el = e.target.closest('.chip'); if(!el) return;
+    document.querySelectorAll('#chips .chip').forEach(c=>c.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('cat').value = el.dataset.cat || '';
+    renderTable();
+  });
+  const searchEl = document.getElementById('search');
+  const catEl = document.getElementById('cat');
+  on(searchEl,'input', debounce(renderTable, 120));
+  on(catEl,'change', renderTable);
+
+  function renderTable(){
+    const q = (searchEl.value||'').toLowerCase();
+    const cat = catEl.value;
+    const rows = COMMANDS
+      .filter(c => (!q || c.name.toLowerCase().includes(q) || c.syn.toLowerCase().includes(q)) && (!cat || c.cat===cat))
+      .map(c=>{
+        const exBlock = c.ex.map(s=>`<div>${s}</div>`).join('');
+        return `<tr>
+          <td><b>${c.name}</b><div class="muted">${c.cat}</div></td>
+          <td>${c.syn}<div class="muted">${c.note||''}</div></td>
+          <td>
+            <div class="code">${exBlock}
+              <button class="copy" type="button" onclick="copyText('${escapeHtmlAttr(c.ex[0])}')">คัดลอก</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    document.getElementById('cmd-table').innerHTML =
+      `<thead><tr><th>คำสั่ง</th><th>ความหมาย</th><th>ตัวอย่าง</th></tr></thead><tbody>${rows||'<tr><td colspan="3" class="muted">ไม่พบรายการ</td></tr>'}</tbody>`;
+  }
+  function copyText(t){
+    if (navigator.clipboard?.writeText){
+      navigator.clipboard.writeText(t).then(()=>showToast('คัดลอกแล้ว: '+t)).catch(fallbackCopy);
+    } else fallbackCopy();
+    function fallbackCopy(){
+      const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta);
+      ta.select(); try{ document.execCommand('copy'); showToast('คัดลอกแล้ว: '+t); }catch(e){}
+      ta.remove();
+    }
+  }
+  renderTable();
+
+  /* ---------- Stats (สะสมเวลา/จำนวนคำสั่ง) ---------- */
+  (function initStats(){
+    const KEY='cmdTutorStats';
+    let s = JSON.parse(localStorage.getItem(KEY) || '{"start":0,"seconds":0,"commands":0,"dailyGoal":15}');
+    if(!s.start) s.start = Date.now();
+    localStorage.setItem(KEY, JSON.stringify(s));
+  })();
+  function statIncCommand(n=1){
+    const KEY='cmdTutorStats'; let s = JSON.parse(localStorage.getItem(KEY) || '{}');
+    s.commands = (s.commands||0)+n; localStorage.setItem(KEY, JSON.stringify(s));
+  }
+  setInterval(()=>{ const KEY='cmdTutorStats'; let s = JSON.parse(localStorage.getItem(KEY) || '{}'); s.seconds = (s.seconds||0)+1; localStorage.setItem(KEY, JSON.stringify(s)); },1000);
+
+  /* ---------- Terminal (simulated) with history + autocomplete + safety ---------- */
+  const term = document.getElementById('term');
+  const input = document.getElementById('in');
+  const runBtn = document.getElementById('runBtn');
+  const FS = {cwd:'C:\\\\Users\\\\Student', files:{'readme.txt':'Welcome to CMD Tutor!'}};
+  const HISTORY = []; let hIndex = -1;
+  const AUTOCOMP = [
+    'dir','cd','cls','md','mkdir','type','ver','time','date','help','exit','color','title','path','more',
+    'echo','hostname','whoami','chcp','systeminfo','ipconfig','ping','arp','tasklist','tree','find','findstr','sort','fc','set'
+  ];
+
+  function println(s){ term.innerHTML += `<div class="out">${s}</div>`; term.scrollTop = term.scrollHeight; }
+  function run(){
+    const line = (input.value||'').trim(); if(!line) return;
+    println(`<span class='prompt'>${FS.cwd}&gt;</span> ${line}`); HISTORY.push(line); hIndex = HISTORY.length;
+    input.value=''; statIncCommand(1);
+
+    // safety guard
+    if (isDangerous(line)){ println('  🚫 คำสั่งนี้ถูกบล็อกเพื่อความปลอดภัย (โหมดสาธิต)'); input.focus(); return; }
+    if (!isWhitelisted(line)){
+      // อนุญาต “แจ้งอธิบาย” สำหรับกลุ่ม copy/move/ren/rmdir/xcopy/del เท่านั้น
+      const c0 = (line.split(' ')[0]||'').toLowerCase();
+      if (['copy','xcopy','move','ren','rmdir','rd','del'].includes(c0)){
+        println('  🛈 โหมดสาธิต: แสดงข้อความอธิบายเท่านั้น ไม่แตะไฟล์จริง');
+      } else {
+        println('  คำสั่งนี้ยังไม่รองรับในแลบจำลอง (เพื่อความปลอดภัย)');
+        input.focus(); return;
+      }
+    }
+
+    const [cmd0,...rest] = line.split(' ');
+    const cmd = cmd0.toLowerCase();
+    const arg = rest.join(' ').trim();
+
+    switch(cmd){
+      /* พื้นฐาน */
+      case 'dir': println(' Directory of '+FS.cwd); println('  readme.txt'); break;
+      case 'cd':
+        if(arg==='..'){ println('  กลับสู่โฟลเดอร์ก่อนหน้า (จำลอง)'); }
+        else if(arg==='\\'){ println('  ไปยังรูทไดรฟ์ (จำลอง)'); }
+        else { println('  ไปที่ '+arg+' (จำลอง)'); }
+        break;
+      case 'cls': term.innerHTML=''; break;
+      case 'md': case 'mkdir': println('  สร้างโฟลเดอร์ '+(arg||'NewFolder')+' (จำลอง)'); break;
+      case 'type': println(FS.files[arg]||'  ไม่พบไฟล์หรือไฟล์ว่าง (จำลอง)'); break;
+      case 'ver': println('Microsoft Windows [Version 10.0.19045] (จำลอง)'); break;
+      case 'time': println('ปัจจุบัน: '+new Date().toLocaleTimeString()); break;
+      case 'date': println('วันนี้: '+new Date().toLocaleDateString('th-TH')); break;
+      case 'help': println('ตัวอย่างคำสั่งที่รองรับ: ' + SAFE_CMDS.join(', ')); break;
+      case 'exit': println('ปิดหน้าต่าง (จำลอง)'); break;
+      case 'path': println('PATH=C:\\\\Windows\\\\System32;C:\\\\Windows'); break;
+      case 'title': println('ตั้งชื่อหน้าต่าง (จำลอง): '+(arg||'CMD')); break;
+      case 'color': println('เปลี่ยนสี (จำลอง): '+(arg||'07')); break;
+      case 'more': println('ตัวอย่าง: type readme.txt | more (จำลอง)'); break;
+
+      /* อ่านระบบ/เครือข่าย (จำลอง) */
+      case 'echo': println(arg); break;
+      case 'hostname': println('CLASSROOM-PC (จำลอง)'); break;
+      case 'whoami': println('computer\\student (จำลอง)'); break;
+      case 'chcp': println('Active code page: 65001 (จำลอง)'); break;
+      case 'systeminfo':
+        println('OS Name: Microsoft Windows 10 Pro (จำลอง)');
+        println('OS Version: 10.0.19045');
+        println('System Manufacturer: Classroom Inc.');
+        println('System Model: Lab-Unit');
+        println('Memory: 8 GB'); break;
+      case 'ipconfig':
+        println('Ethernet adapter Classroom:');
+        println('   IPv4 Address . . . . . . . . . . : 192.168.1.50');
+        println('   Subnet Mask . . . . . . . . . . : 255.255.255.0');
+        println('   Default Gateway . . . . . . . . : 192.168.1.1'); break;
+      case 'ping':
+        println('Pinging '+(arg||'example.local')+' with 32 bytes of data:');
+        println('Reply from 192.168.1.1: bytes=32 time=5ms TTL=64');
+        println('Reply from 192.168.1.1: bytes=32 time=6ms TTL=64');
+        println('Ping statistics: Sent = 2, Received = 2, Lost = 0 (0% loss)'); break;
+      case 'arp':
+        println('Interface: 192.168.1.50 --- 0x12');
+        println('  Internet Address      Physical Address      Type');
+        println('  192.168.1.1           00-11-22-33-44-55     dynamic'); break;
+      case 'tasklist':
+        println('Image Name                     PID   Session Name   Mem Usage');
+        println('cmd.exe                        234   Console        3,000 K');
+        println('notepad.exe                    456   Console        8,500 K'); break;
+      case 'tree':
+        println('C:\\'); println('└─Users'); println('   └─Student'); println('      ├─Docs'); println('      ├─Logs'); println('      └─Projects'); break;
+      case 'find':
+        println('---------- '+(arg||'readme.txt')+' ----------'); println('1 matches (จำลอง)'); break;
+      case 'findstr':
+        println('1: hello world (จำลอง)'); break;
+      case 'sort':
+        println('บรรทัดที่เรียงแล้ว (จำลอง)'); break;
+      case 'fc':
+        println('Comparing files... ไม่มีความต่างที่สังเกตได้ (จำลอง)'); break;
+      case 'set':
+        println('PATH=C:\\\\Windows\\\\System32;C:\\\\Windows');
+        println('USERNAME=student');
+        println('COMPUTERNAME=CLASSROOM-PC'); break;
+
+      default:
+        // กลุ่มจัดการไฟล์ — แสดงอธิบายอย่างเดียวเพื่อความปลอดภัย
+        if (['copy','xcopy','move','ren','rmdir','rd','del'].includes(cmd)){
+          println('  🛈 โหมดสาธิต: คำสั่งนี้ถูกจำลองเป็นข้อความเท่านั้น (ไม่แตะไฟล์จริง)');
+          break;
+        }
+        println('ไม่ได้รู้จักคำสั่งนี้ (จำลอง) ลองใช้ help');
+    }
+    input.focus();
+  }
+  on(runBtn,'click', run);
+  on(input,'keydown', e=>{
+    if(e.key==='Enter'){ e.preventDefault(); run(); }
+    else if(e.key==='ArrowUp'){ if(hIndex>0){ hIndex--; input.value = HISTORY[hIndex]||''; e.preventDefault(); } }
+    else if(e.key==='ArrowDown'){ if(hIndex<HISTORY.length){ hIndex++; input.value = HISTORY[hIndex]||''; e.preventDefault(); } }
+    else if(e.key==='Tab'){ e.preventDefault(); const val=input.value.trim(); if(!val) return; const m=AUTOCOMP.find(x=>x.startsWith(val.toLowerCase())); if(m) input.value=m; }
+  });
+
+  /* ---------- แบบฝึกหัด (Exercise) สุ่ม 10 ข้อ ---------- */
+  const EX_BANK = [
+    { id:'ex-md-lab1',  text:'สร้างโฟลเดอร์ชื่อ Lab1 ด้วยคำสั่ง md' },
+    { id:'ex-cd-up',    text:'ย้อนกลับโฟลเดอร์ 1 ขั้นด้วย cd ..' },
+    { id:'ex-echo-type',text:'สร้างไฟล์ hello.txt ด้วย echo แล้วเปิดดูด้วย type' },
+    { id:'ex-dir-p',    text:'ใช้ dir /p เพื่อเลื่อนดูรายการทีละหน้า' },
+    { id:'ex-cls',      text:'ล้างหน้าจอด้วย cls' },
+    { id:'ex-mkdir-proj',text:'สร้างโฟลเดอร์ ProjectA ด้วย mkdir' },
+    { id:'ex-type-read',text:'ดูเนื้อหาของ readme.txt ด้วย type' },
+    { id:'ex-copy',     text:'คัดลอกไฟล์ a.txt ไปยัง D:\\Backup ด้วย copy' },
+    { id:'ex-move',     text:'ย้ายไฟล์ a.txt ไปยัง D:\\Work ด้วย move' },
+    { id:'ex-ren',      text:'เปลี่ยนชื่อไฟล์ old.txt เป็น new.txt ด้วย ren' },
+    { id:'ex-del',      text:'ลบไฟล์ชั่วคราว *.log ด้วย del (ระวัง!)' },
+    { id:'ex-xcopy',    text:'คัดลอกทั้งโฟลเดอร์ C:\\Work ไป D:\\Backup ด้วย xcopy /E /I' },
+    { id:'ex-path',     text:'ดูค่า PATH ปัจจุบันด้วย path' },
+    { id:'ex-ver',      text:'ดูเวอร์ชัน Windows ด้วย ver' },
+    { id:'ex-time',     text:'ดูเวลาปัจจุบันด้วย time' },
+    { id:'ex-date',     text:'ดูวันที่ปัจจุบันด้วย date' },
+    { id:'ex-title',    text:'ตั้งชื่อหน้าต่างเป็น MyCMD ด้วย title' },
+    { id:'ex-color',    text:'เปลี่ยนสีข้อความด้วย color 0A' },
+    { id:'ex-more',     text:'แสดงไฟล์ readme.txt ทีละหน้า: type readme.txt | more' },
+    { id:'ex-dir-w',    text:'แสดงรายการแบบกว้างด้วย dir /w' }
+  ];
+  function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr }
+  const EX_KEY_SET='cmdTutorExercisesSet';
+  const EX_KEY_STATE='cmdTutorExercisesState';
+  function renderExercises(){
+    const list=document.getElementById('exerciseList');
+    const status=document.getElementById('exStatus');
+    const set=JSON.parse(localStorage.getItem(EX_KEY_SET)||'[]');
+    const state=JSON.parse(localStorage.getItem(EX_KEY_STATE)||'{}');
+    const items=set.map(id=>EX_BANK.find(x=>x.id===id)).filter(Boolean);
+    list.innerHTML=''; let done=0;
+    items.forEach(ex=>{
+      const li=document.createElement('li');
+      const checked=!!state[ex.id]; if(checked) done++;
+      li.innerHTML=`<label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer">
+        <input type="checkbox" ${checked?'checked':''} onchange="toggleExercise('${ex.id}', this.checked)" />
+        <span>${ex.text}</span>
+      </label>`;
+      list.appendChild(li);
+    });
+    status.textContent=`ทำเสร็จ ${done}/${items.length}`;
+  }
+  function toggleExercise(id,checked){
+    const state=JSON.parse(localStorage.getItem(EX_KEY_STATE)||'{}');
+    state[id]=checked; localStorage.setItem(EX_KEY_STATE,JSON.stringify(state));
+    renderExercises();
+  }
+  function randomExercises(){
+    const chosen=shuffle([...EX_BANK]).slice(0,10).map(x=>x.id);
+    localStorage.setItem(EX_KEY_SET, JSON.stringify(chosen));
+    localStorage.removeItem(EX_KEY_STATE);
+    renderExercises();
+    showToast('สุ่มใบงานใหม่แล้ว');
+  }
+  function resetExercises(){
+    localStorage.removeItem(EX_KEY_STATE);
+    renderExercises();
+    showToast('รีเซ็ตสถานะใบงานแล้ว');
+  }
+  on(document.getElementById('btnShuffleEx'),'click', randomExercises);
+  on(document.getElementById('btnResetEx'),'click', resetExercises);
+  (function(){ if(!localStorage.getItem(EX_KEY_SET)) randomExercises(); else renderExercises(); })();
+
+  /* ---------- Quiz (สุ่มชุด + ผูกตั้งค่า) ---------- */
+  const QBANK = [
+    { q: "คำสั่งใดใช้แสดงรายการไฟล์/โฟลเดอร์?", a: "dir", choices: ["dir","cd","md"] },
+    { q: "ย้อนกลับ 1 ขั้นใช้คำสั่ง?", a: "cd ..", choices: ["cd ..","cd /","cd root"] },
+    { q: "คัดลอกทั้งโฟลเดอร์เหมาะกับ?", a: "xcopy", choices: ["copy","xcopy","move"] },
+    { q: "ล้างหน้าจอใช้คำสั่ง?", a: "cls", choices: ["clear","cls","clean"] },
+    { q: "ดูเวอร์ชัน Windows ใช้คำสั่ง?", a: "ver", choices: ["ver","version","about"] },
+    { q: "สร้างโฟลเดอร์ใหม่ด้วย?", a: "md", choices: ["md","rd","ren"] },
+    { q: "ลบไฟล์ต้องใช้?", a: "del", choices: ["del","rm","erase (DOS เก่า)"] },
+    { q: "ดูข้อความในไฟล์ .txt?", a: "type", choices: ["type","open","cat"] },
+    { q: "เปลี่ยนชื่อไฟล์ด้วย?", a: "ren", choices: ["ren","rename","mv"] },
+    { q: "แสดงผลทีละหน้า (pipe) ใช้อะไร?", a: "more", choices: ["more","less","page"] }
+  ];
+  function renderQuiz(n=CFG.QCOUNT){
+    const qs = shuffle([...QBANK]).slice(0,Math.max(5,Math.min(50,n)));
+    const form = document.getElementById('qform');
+    form.innerHTML = '<ol id="qlist" style="line-height:1.9"></ol>';
+    const ol = document.getElementById('qlist');
+    qs.forEach((item, idx)=>{
+      const opts = shuffle([...item.choices]);
+      const li = document.createElement('li');
+      li.innerHTML = `${item.q}
+        <div>${opts.map(c=>`<label><input type="radio" name="q${idx}" value="${c}"> ${c}</label>`).join('')}</div>`;
+      ol.appendChild(li);
+    });
+    form.dataset.answerKey = JSON.stringify(qs.map(x=>x.a));
+    document.getElementById('result').textContent='';
+    document.getElementById('status').textContent='';
+  }
+  function setQuizLockUI(lock){
+    const wrap = document.getElementById('quizWrap');
+    wrap.classList.toggle('locked', lock);
+    document.querySelectorAll('#quizWrap input, #quizWrap button').forEach(el=>{
+      if (el.id==='btnCert') return;
+      el.disabled = !!lock;
+    });
+    document.getElementById('quizHint').textContent = lock
+      ? 'หมายเหตุ: ครูสามารถปลดล็อกจากหน้า Teacher Console'
+      : (CFG.DEMO ? 'โหมดเดโมสด: คะแนน/สถานะจะไม่แสดงจนกว่าจะกด “ตรวจข้อสอบ”' : '');
+  }
+  function resetQuizOnly(){
+    const f=document.getElementById('qform'); f.reset();
+    document.getElementById('result').textContent='';
+    document.getElementById('status').textContent='';
+  }
+  function awardBadge(key,label){
+    const badges = JSON.parse(localStorage.getItem('cmdTutorBadges')||'[]');
+    if(!badges.includes(key)){
+      badges.push(key); localStorage.setItem('cmdTutorBadges', JSON.stringify(badges));
+      showToast('ปลดล็อก Badge: '+label);
+    }
+  }
+  function grade(){
+    if (CFG.LOCK){ showToast('ข้อสอบถูกล็อก 🔒'); return; }
+    const form = document.getElementById('qform');
+    const answers = JSON.parse(form.dataset.answerKey||"[]");
+    let score = 0;
+    answers.forEach((ans,i)=>{ const v=(new FormData(form)).get('q'+i)||''; if(v===ans) score++; });
+    const pct = Math.round((score/answers.length)*100);
+    const pass = pct>=CFG.PASS;
+    document.getElementById('result').textContent = `คะแนน: ${score}/${answers.length} (${pct}%)`;
+    document.getElementById('status').innerHTML = pass ? 'สถานะ: <span class="ok">ผ่าน</span> ✅' : `สถานะ: <span class="no">ไม่ผ่าน</span> ❌ (เกณฑ์ ${CFG.PASS}%)`;
+    try{
+      localStorage.setItem('cmdTutorScore', String(pct));
+      const hist = JSON.parse(localStorage.getItem('cmdTutorHistory')||'[]');
+      hist.push({ts: Date.now(), pct, correct: score}); localStorage.setItem('cmdTutorHistory', JSON.stringify(hist));
+      if(pass) awardBadge('quiz-70','Quiz Master '+CFG.PASS+'%');
+    }catch(e){}
+  }
+  on(document.getElementById('btnGrade'),'click', grade);
+  on(document.getElementById('btnNewQuiz'),'click', ()=>{ renderQuiz(CFG.QCOUNT); showToast('สุ่มข้อสอบใหม่แล้ว'); });
+  on(document.getElementById('btnResetQuiz'),'click', ()=>{ resetQuizOnly(); showToast('ล้างคำตอบแล้ว'); });
+  on(document.getElementById('btnCert'),'click', makeCert);
+
+  function makeCert(){
+    const name = prompt('ชื่อนักเรียนสำหรับใบประกาศ:','Student'); if(!name) return;
+    const pct = localStorage.getItem('cmdTutorScore')||'0';
+    const html = `<html><head><meta charset="utf-8"><title>Certificate</title>
+    <style>body{font-family:system-ui,'Noto Sans Thai';padding:40px;background:#f6f7fb}
+    .cert{border:8px double #0f172a;padding:40px;max-width:900px;margin:0 auto;background:#fff}
+    h1{margin:0 0 10px;font-size:36px}.muted{color:#667}</style></head><body>
+    <div class="cert"><h1>Certificate of Completion</h1>
+    <p class="muted">ขอมอบประกาศนียบัตรฉบับนี้ให้แก่</p><h2>${name}</h2>
+    <p>ผ่านบทเรียน <b>Command Prompt เบื้องต้น</b> ด้วยคะแนนล่าสุด <b>${pct}%</b></p>
+    <p class="muted">ออกให้เมื่อ: ${new Date().toLocaleString('th-TH')}</p><br><br>
+    <p>ลงชื่อครู .....................................................</p></div>
+    <script>window.print()<\/script></body></html>`;
+    const w=window.open('about:blank','_blank'); w.document.write(html); w.document.close();
+  }
+
+  /* ---------- Init ---------- */
+  renderQuiz(CFG.QCOUNT);
+  setQuizLockUI(CFG.LOCK);
+
+  // โฟกัสอินพุตเมื่อเลื่อนมาส่วนแลบ
+  const lab = document.getElementById('lab');
+  const obs = new IntersectionObserver(es=>{
+    es.forEach(e=>{ if(e.isIntersecting) setTimeout(()=>document.getElementById('in').focus(),120); });
+  },{threshold:.3});
+  obs.observe(lab);
+  
+</script>
+</body>
+</html>

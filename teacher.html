@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Teacher Console — CMD Tutor</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#111827ee; --text:#e5e7eb; --muted:#94a3b8;
+    --accent:#22c55e; --accent-2:#38bdf8; --border:#1f2937; --card:#0a1124;
+    --mono: ui-monospace, Menlo, Monaco, Consolas, "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", Arial;
+  }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;font-family:var(--sans);background:linear-gradient(180deg,#0b1226,#0f172a 60%,#0b1226);color:var(--text)}
+  .wrap{max-width:1100px;margin:auto;padding:24px}
+  .badge{display:inline-flex;gap:8px;align-items:center;background:#052e1a;border:1px solid #134e4a;color:#a7f3d0;padding:6px 10px;border-radius:999px;font-size:12px}
+  h1{margin:.4em 0}
+  .grid{display:grid;gap:16px}
+  .grid.cols-3{grid-template-columns:2fr 1.2fr 1fr}
+  @media (max-width:960px){.grid.cols-3{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,#0d1327,#0a1021);border:1px solid var(--border);border-radius:18px;padding:18px;box-shadow:0 8px 30px #0006}
+  label{display:block;margin:10px 0 6px}
+  input,select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid --border;background:#0a0f1f;color:#e5e7eb}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .btn{appearance:none;border:1px solid var(--border);background:#0a0f1f;color:#e5e7eb;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer;transition:.15s;box-shadow:inset 0 -2px #0005}
+  .btn:hover{transform:translateY(-1px);border-color:#334155}
+  .btn.warn{background:#3d2500;border-color:#7c2d12;color:#fed7aa}
+  .btn.good{background:#012a18;border-color:#065f46;color:#a7f3d0}
+  .muted{color:#94a3b8}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid #1f2937;background:#07122a;color:#93c5fd}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px 10px;border-bottom:1px solid #1f2937;text-align:left}
+  .note{font-size:13px;color:#9fb0c7}
+  .danger{color:#fda4af}
+</style>
+<script>
+  /* ---------- Password Gate (090865) ---------- */
+  (function gate(){
+    if (sessionStorage.getItem('teacherAccess') === 'true') return;
+    const pass = prompt('กรอกรหัสผ่านสำหรับครู:');
+    if (pass === '090865') {
+      sessionStorage.setItem('teacherAccess', 'true');
+      alert('ยินดีต้อนรับคุณครู ✅');
+    } else {
+      alert('รหัสผ่านไม่ถูกต้อง! จะพากลับหน้าแรก');
+      location.href = 'index.html';
+    }
+  })();
+</script>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">ศูนย์ควบคุมครู • ออฟไลน์ 100%</span>
+  <h1>🧑‍🏫 Teacher Console <span class="pill">CMD Tutor</span></h1>
+  <p class="note">* หน้านี้อ่าน/ตั้งค่าเฉย ๆ — ไม่แตะคะแนนของนักเรียน เพื่อป้องกันข้อมูลปนกัน</p>
+
+  <div class="grid cols-3">
+    <!-- CONFIG -->
+    <div class="card">
+      <h3 style="margin:0 0 10px">การตั้งค่าบทเรียน/ข้อสอบ</h3>
+      <label>เกณฑ์ผ่าน (%) 
+        <input id="pass" type="number" min="0" max="100" value="70">
+        <small class="note">ใช้ในหน้า <b>cmd-tutor.html</b> และหน้าโหมดข้อสอบ</small>
+      </label>
+      <label>จำนวนข้อที่สุ่มในแบบทดสอบท้ายบท
+        <input id="qcount" type="number" min="5" max="50" value="10">
+      </label>
+      <label class="row"><input id="demo" type="checkbox" style="width:auto"> โหมด “เดโมสด” (ซ่อนสถานะจนกดตรวจ)</label>
+      <label class="row"><input id="lockQuiz" type="checkbox" style="width:auto"> ล็อกข้อสอบ (ไม่ให้เริ่มทำ)</label>
+
+      <div class="row" style="margin-top:8px">
+        <button class="btn good" id="save">บันทึกการตั้งค่า</button>
+        <button class="btn warn" id="resetConfig">ล้างเฉพาะการตั้งค่า</button>
+      </div>
+      <p class="note" style="margin-top:6px">
+        คีย์ที่ใช้: <code>cmdTutorPassThreshold</code>, <code>cmdTutorQCount</code>, <code>cmdTutorDemo</code>, <code>cmdTutorLockQuiz</code>
+      </p>
+    </div>
+
+    <!-- STATS (read-only) -->
+    <div class="card">
+      <h3 style="margin:0 0 10px">สถิติ (เครื่องนี้)</h3>
+      <div id="stats">—</div>
+      <h4 style="margin:14px 0 6px">ประวัติคะแนนล่าสุด</h4>
+      <table id="hist">
+        <thead><tr><th>เวลา</th><th>คะแนน (%)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note">* อ่านจาก <code>localStorage</code> ของเครื่องนี้ — นักเรียนคนละเครื่องจะไม่ปนกัน</p>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="clearHistory">ล้างเฉพาะประวัติคะแนน (บนเครื่องนี้)</button>
+      </div>
+    </div>
+
+    <!-- QUICK CONTROL -->
+    <div class="card">
+      <h3 style="margin:0 0 10px">พรีวิว & ควบคุมเร็ว</h3>
+      <div id="preview">—</div>
+      <div class="row" style="margin-top:10px">
+        <a class="btn" href="cmd-tutor.html">ไปหน้า Tutor</a>
+        <a class="btn" href="student.html">ไป Dashboard</a>
+      </div>
+      <hr style="border:0;border-top:1px solid #1f2937;margin:12px 0">
+      <h4 style="margin:0 0 6px">โหมดช่วยสอน</h4>
+      <div class="row">
+        <button class="btn" id="freezeNow">ล็อกข้อสอบเดี๋ยวนี้</button>
+        <button class="btn" id="unfreezeNow">ปลดล็อกข้อสอบ</button>
+      </div>
+      <hr style="border:0;border-top:1px solid #1f2937;margin:12px 0">
+      <h4 style="margin:0 0 6px" class="danger">การล้างข้อมูลทั้งหมด</h4>
+      <button class="btn warn" id="resetAll">รีเซ็ตทุกอย่าง (ระวัง!)</button>
+      <p class="note">* ปุ่มนี้จะล้างคะแนน/สถิติ/ตั้งค่าทั้งหมดในเบราว์เซอร์นี้</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const K = {
+  PASS:'cmdTutorPassThreshold',
+  QCOUNT:'cmdTutorQCount',
+  DEMO:'cmdTutorDemo',
+  LOCK:'cmdTutorLockQuiz',
+  HIST:'cmdTutorHistory',        // คะแนนนักเรียนบน "เครื่องนี้"
+  SCORE:'cmdTutorScore',
+  STATS:'cmdTutorStats',
+  BADGES:'cmdTutorBadges',
+  EXSET:'cmdTutorExercisesSet',
+  EXSTATE:'cmdTutorExercisesState',
+  QUESTS:'cmdTutorQuests',
+  QSTATE_PREFIX:'cmdTutorQuestState.'
+};
+
+/* ---------- Load UI ---------- */
+function load(){
+  document.getElementById('pass').value   = localStorage.getItem(K.PASS)   || '70';
+  document.getElementById('qcount').value = localStorage.getItem(K.QCOUNT) || '10';
+  document.getElementById('demo').checked = localStorage.getItem(K.DEMO)   === '1';
+  document.getElementById('lockQuiz').checked = localStorage.getItem(K.LOCK) === '1';
+  renderPreview();
+  renderStats();
+  renderHistory();
+}
+
+function renderPreview(){
+  const pass = localStorage.getItem(K.PASS)   || '70';
+  const cnt  = localStorage.getItem(K.QCOUNT) || '10';
+  const demo = localStorage.getItem(K.DEMO)   === '1';
+  const lock = localStorage.getItem(K.LOCK)   === '1';
+  document.getElementById('preview').innerHTML =
+    `<div>เกณฑ์ผ่าน: <b>${pass}%</b></div>
+     <div>จำนวนข้อที่สุ่ม: <b>${cnt}</b></div>
+     <div>เดโมสด: <b>${demo ? 'เปิด' : 'ปิด'}</b></div>
+     <div>สถานะข้อสอบ: <b>${lock ? 'ล็อก 🔒' : 'ปลดล็อก 🔓'}</b></div>`;
+}
+
+function renderStats(){
+  try{
+    const s = JSON.parse(localStorage.getItem(K.STATS) || '{}');
+    const mins = Math.floor((s.seconds||0)/60);
+    const cmds = s.commands||0;
+    document.getElementById('stats').innerHTML =
+      `เวลาฝึกสะสม: <b>${mins}</b> นาที<br>
+       จำนวนคำสั่งที่ลองใช้: <b>${cmds}</b><br>
+       เป้าหมาย/วัน (commands): <b>${s.dailyGoal||15}</b>`;
+  }catch(e){
+    document.getElementById('stats').textContent = '—';
+  }
+}
+
+function renderHistory(){
+  const tbody = document.querySelector('#hist tbody');
+  tbody.innerHTML = '';
+  const hist = JSON.parse(localStorage.getItem(K.HIST) || '[]');
+  hist.slice().reverse().forEach(h=>{
+    const tr = document.createElement('tr');
+    const when = new Date(h.ts||Date.now()).toLocaleString('th-TH');
+    tr.innerHTML = `<td>${when}</td><td>${h.pct ?? '-'}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* ---------- Actions ---------- */
+document.getElementById('save').onclick = () => {
+  const pass = Math.max(0, Math.min(100, parseInt(document.getElementById('pass').value)||70));
+  const cnt  = Math.max(5, Math.min(50,  parseInt(document.getElementById('qcount').value)||10));
+  const demo = document.getElementById('demo').checked ? '1' : '0';
+  const lock = document.getElementById('lockQuiz').checked ? '1' : '0';
+  localStorage.setItem(K.PASS,  String(pass));
+  localStorage.setItem(K.QCOUNT,String(cnt));
+  localStorage.setItem(K.DEMO,  demo);
+  localStorage.setItem(K.LOCK,  lock);
+  renderPreview();
+  alert('บันทึกแล้ว ✅');
+};
+
+document.getElementById('resetConfig').onclick = () => {
+  if(!confirm('ล้างเฉพาะการตั้งค่า?')) return;
+  [K.PASS, K.QCOUNT, K.DEMO, K.LOCK].forEach(k=>localStorage.removeItem(k));
+  load();
+  alert('ล้างการตั้งค่าเรียบร้อย');
+};
+
+document.getElementById('freezeNow').onclick = () => {
+  localStorage.setItem(K.LOCK,'1'); renderPreview(); alert('ล็อกข้อสอบแล้ว 🔒');
+};
+document.getElementById('unfreezeNow').onclick = () => {
+  localStorage.setItem(K.LOCK,'0'); renderPreview(); alert('ปลดล็อกข้อสอบแล้ว 🔓');
+};
+
+document.getElementById('clearHistory').onclick = () => {
+  if(!confirm('ล้างเฉพาะประวัติคะแนนของเครื่องนี้?')) return;
+  localStorage.removeItem(K.HIST);
+  renderHistory();
+};
+
+document.getElementById('resetAll').onclick = () => {
+  if(!confirm('แน่ใจหรือไม่ที่จะล้างข้อมูลทั้งหมด (คะแนน/สถิติ/ตั้งค่า/เควสต์/ใบงาน) บนเบราว์เซอร์นี้?')) return;
+  [
+    K.PASS, K.QCOUNT, K.DEMO, K.LOCK, K.HIST, K.SCORE, K.STATS, K.BADGES, K.EXSET, K.EXSTATE, K.QUESTS
+  ].forEach(k=>localStorage.removeItem(k));
+  // ลบ state เควสต์ย่อย
+  Object.keys(localStorage).forEach(k=>{ if(k.startsWith(K.QSTATE_PREFIX)) localStorage.removeItem(k); });
+  alert('รีเซ็ตทั้งหมดแล้ว');
+  location.reload();
+};
+
+load();
+</script>
+</body>
+</html>

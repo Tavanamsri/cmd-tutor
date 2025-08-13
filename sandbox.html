@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sandbox+ — โครงสร้างไฟล์จำลอง (ออฟไลน์)</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#111827ee; --text:#e5e7eb; --muted:#94a3b8;
+    --border:#1f2937; --mono: ui-monospace, Menlo, Consolas, "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", Arial;
+  }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;font-family:var(--sans);background:linear-gradient(180deg,#0b1226,#0f172a 60%,#0b1226);color:var(--text)}
+  .wrap{max-width:1100px;margin:auto;padding:24px}
+  .panel{background:linear-gradient(180deg,#0d1327,#0a1021);border:1px solid var(--border);border-radius:18px;padding:18px;box-shadow:0 8px 30px #0006}
+  .grid{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  .btn{appearance:none;border:1px solid var(--border);background:#0a0f1f;color:#e5e7eb;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer;transition:.15s;box-shadow:inset 0 -2px #0005}
+  .btn:hover{transform:translateY(-1px)}
+  .muted{color:var(--muted)}
+  .tree{font-family:var(--mono);white-space:pre;line-height:1.6}
+  .cmdline{display:flex;gap:8px;align-items:center}
+  .cmdline input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0a0f1f;color:#e5e7eb}
+  .term{font-family:var(--mono);background:#050a16;border:1px solid #0b1226;border-radius:12px;padding:12px;height:240px;overflow:auto}
+  .k{font-family:var(--mono);background:#0a0f1f;border:1px solid #14213d;padding:.2em .45em;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 style="margin:0 0 8px">🗂️ Sandbox+ — โครงสร้างไฟล์จำลอง</h1>
+  <p class="muted" style="margin:6px 0 18px">ซ้อมจัดการไฟล์แบบปลอดภัย 100% (ไม่แตะไฟล์เครื่องจริง) • ใช้คู่กับ <a href="cmd-tutor.html" class="muted">CMD Tutor</a></p>
+
+  <div class="grid">
+    <div class="panel">
+      <h3 style="margin:0 0 8px">โครงสร้างไฟล์จำลอง</h3>
+      <div id="tree" class="tree"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn" id="btnMkDir">+ โฟลเดอร์</button>
+        <button class="btn" id="btnMkFile">+ ไฟล์</button>
+        <button class="btn" id="btnRen">เปลี่ยนชื่อ</button>
+        <button class="btn" id="btnDel">ลบ</button>
+        <button class="btn" id="btnReset">รีเซ็ต</button>
+        <a class="btn" href="index.html">หน้าแรก</a>
+      </div>
+      <p class="muted" style="margin-top:8px">พาธตัวอย่าง: <span class="k">/Users/Student/Docs</span> หรือ <span class="k">/Users/Student/Docs/file.txt</span></p>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 8px 8px 0;display:flex;align-items:center;gap:8px">คอนโซลคำสั่ง (จำลอง)</h3>
+      <div class="cmdline" style="margin-bottom:8px">
+        <span class="k">C:\Sandbox&gt;</span>
+        <input id="cmd" type="text" placeholder="เช่น md Projects  |  move /Users/Student/a.txt /Users/Student/Docs/a.txt  |  type /Users/Student/readme.txt" />
+        <button class="btn" id="run">Run</button>
+      </div>
+      <div id="term" class="term"></div>
+      <p class="muted" style="margin-top:10px">รองรับ (จำลอง): <span class="k">md/mkdir</span>, <span class="k">ren</span>, <span class="k">del</span>, <span class="k">copy</span>, <span class="k">move</span>, <span class="k">type</span></p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------------- FS Model ---------------- */
+const KEY='sandboxFS';
+const DEFAULT_FS = {
+  name:'/', type:'dir', children:[
+    { name:'Users', type:'dir', children:[
+      { name:'Student', type:'dir', children:[
+        { name:'Docs', type:'dir', children:[{name:'readme.txt', type:'file', content:'Hello from Sandbox!'}] },
+        { name:'Logs', type:'dir', children:[] },
+        { name:'Projects', type:'dir', children:[] }
+      ]}
+    ]}
+  ]
+};
+let FS = loadFS();
+
+/* ---------------- Utilities ---------------- */
+function saveFS(){ localStorage.setItem(KEY, JSON.stringify(FS)); }
+function loadFS(){ try{ return JSON.parse(localStorage.getItem(KEY)) || structuredClone(DEFAULT_FS); }catch(e){ return structuredClone(DEFAULT_FS); } }
+function resetFS(){ FS = structuredClone(DEFAULT_FS); saveFS(); renderTree(); log('รีเซ็ตโครงสร้างแล้ว'); }
+function pathParts(p){ return p.replace(/\\/g,'/').split('/').filter(Boolean); }
+function findNode(p){
+  if (p==='/' || p==='') return {node:FS, parent:null};
+  const parts = pathParts(p); let cur=FS, parent=null;
+  for(const seg of parts){
+    if (!cur.children) return {node:null, parent:null};
+    parent=cur; cur = cur.children.find(x=>x.name.toLowerCase()===seg.toLowerCase());
+    if(!cur) return {node:null, parent:null};
+  }
+  return {node:cur, parent};
+}
+function ensureDir(p){
+  const {node} = findNode(p);
+  return node && node.type==='dir';
+}
+function nameTaken(dirNode, name){
+  return !!dirNode.children.find(x=>x.name.toLowerCase()===name.toLowerCase());
+}
+
+/* ---------------- Render Tree ---------------- */
+function renderTree(){
+  const out = [];
+  function walk(node, prefix=''){
+    out.push(prefix + (node.type==='dir' ? '📁 ' : '📄 ') + (node.name==='/'? 'ROOT' : node.name));
+    if (node.type==='dir'){
+      node.children.sort((a,b)=> (a.type===b.type? a.name.localeCompare(b.name) : (a.type==='dir'?-1:1)));
+      node.children.forEach(ch=>walk(ch, prefix+'   '));
+    }
+  }
+  walk(FS);
+  document.getElementById('tree').textContent = out.join('\n');
+}
+function log(s){ const t=document.getElementById('term'); t.innerHTML += `<div>${escapeHtml(s)}</div>`; t.scrollTop=t.scrollHeight; }
+function escapeHtml(x){ return String(x).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+
+/* ---------------- Command Engine (Simulated) ---------------- */
+function runCmd(line){
+  const raw=line.trim(); if(!raw) return;
+  log(`C:\\Sandbox> ${raw}`);
+  const [c0, ...rest]=raw.split(' ');
+  const cmd=c0.toLowerCase(); const arg=rest.join(' ').trim();
+
+  switch(cmd){
+    case 'md':
+    case 'mkdir': {
+      const name=arg||prompt('ชื่อโฟลเดอร์ใหม่:','NewFolder'); if(!name) return log('ยกเลิก');
+      // สร้างใน /Users/Student (ค่าเริ่ม)
+      const base=findNode('/Users/Student').node;
+      if(nameTaken(base,name)) return log('มีชื่อซ้ำ');
+      base.children.push({name, type:'dir', children:[]}); saveFS(); renderTree(); log('สร้างโฟลเดอร์แล้ว: '+name);
+      break;
+    }
+    case 'ren': {
+      const [p,newName] = arg.split(/\s+/);
+      if(!p || !newName) return log('ใช้: ren <พาธ> <ชื่อใหม่>');
+      const {node} = findNode(p); if(!node) return log('ไม่พบพาธ');
+      node.name=newName; saveFS(); renderTree(); log('เปลี่ยนชื่อเรียบร้อย');
+      break;
+    }
+    case 'del': {
+      const p=arg; if(!p) return log('ใช้: del <พาธไฟล์>');
+      const {node,parent}=findNode(p); if(!node) return log('ไม่พบไฟล์'); if(node.type!=='file') return log('ลบได้เฉพาะไฟล์');
+      parent.children=parent.children.filter(x=>x!==node); saveFS(); renderTree(); log('ลบไฟล์แล้ว');
+      break;
+    }
+    case 'copy': {
+      const m=arg.match(/^(\S+)\s+(\S+)$/); if(!m) return log('ใช้: copy <src> <dstDir>');
+      const [_,src,dst]=m;
+      const f=findNode(src).node; if(!f || f.type!=='file') return log('ไม่พบไฟล์ src');
+      const d=findNode(dst).node; if(!d || d.type!=='dir') return log('ไม่พบโฟลเดอร์ dst');
+      if (nameTaken(d,f.name)) return log('dst มีชื่อซ้ำ');
+      d.children.push({name:f.name, type:'file', content:f.content||''}); saveFS(); renderTree(); log('คัดลอกแล้ว');
+      break;
+    }
+    case 'move': {
+      const m=arg.match(/^(\S+)\s+(\S+)$/); if(!m) return log('ใช้: move <src> <dstDir>');
+      const [_,src,dst]=m;
+      const {node, parent}=findNode(src); if(!node) return log('ไม่พบ src');
+      const d=findNode(dst).node; if(!d || d.type!=='dir') return log('ไม่พบโฟลเดอร์ dst');
+      if (nameTaken(d,node.name)) return log('dst มีชื่อซ้ำ');
+      // ย้าย
+      parent.children = parent.children.filter(x=>x!==node);
+      if(node.type==='dir'){ d.children.push(node); }
+      else { d.children.push({name:node.name, type:'file', content:node.content||''}); }
+      saveFS(); renderTree(); log('ย้ายแล้ว');
+      break;
+    }
+    case 'type': {
+      const p=arg; if(!p) return log('ใช้: type <พาธไฟล์>');
+      const {node}=findNode(p); if(!node) return log('ไม่พบไฟล์'); if(node.type!=='file') return log('ไม่ใช่ไฟล์');
+      log(node.content||'(ว่าง)');
+      break;
+    }
+    default:
+      log('ไม่รู้จักคำสั่งนี้ (รองรับ: md/mkdir, ren, del, copy, move, type)');
+  }
+}
+
+/* ---------------- Buttons ---------------- */
+document.getElementById('run').onclick = ()=>{ const v=document.getElementById('cmd').value; if(v){ runCmd(v); document.getElementById('cmd').value=''; } };
+document.getElementById('cmd').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('run').click(); }});
+
+document.getElementById('btnMkDir').onclick = ()=>{
+  const name=prompt('ชื่อโฟลเดอร์ใหม่ใน /Users/Student:','NewFolder'); if(!name) return;
+  const base=findNode('/Users/Student').node; if(nameTaken(base,name)) return log('มีชื่อซ้ำ');
+  base.children.push({name, type:'dir', children:[]}); saveFS(); renderTree(); log('สร้างโฟลเดอร์แล้ว');
+};
+document.getElementById('btnMkFile').onclick = ()=>{
+  const base=findNode('/Users/Student/Docs').node;
+  const name=prompt('ชื่อไฟล์ใหม่ใน /Users/Student/Docs:','note.txt'); if(!name) return;
+  if(nameTaken(base,name)) return log('มีชื่อซ้ำ');
+  const content=prompt('เนื้อหาไฟล์:','Hello'); base.children.push({name, type:'file', content}); saveFS(); renderTree(); log('สร้างไฟล์แล้ว');
+};
+document.getElementById('btnRen').onclick = ()=>{
+  const p=prompt('พาธที่จะเปลี่ยนชื่อ:','/Users/Student/Docs/note.txt'); if(!p) return;
+  const {node}=findNode(p); if(!node) return log('ไม่พบพาธ');
+  const nn=prompt('ชื่อใหม่:', node.name); if(!nn) return;
+  node.name=nn; saveFS(); renderTree(); log('เปลี่ยนชื่อแล้ว');
+};
+document.getElementById('btnDel').onclick = ()=>{
+  const p=prompt('พาธที่จะลบ:','/Users/Student/Docs/note.txt'); if(!p) return;
+  const {node,parent}=findNode(p); if(!node||!parent) return log('ไม่พบพาธ');
+  parent.children=parent.children.filter(x=>x!==node); saveFS(); renderTree(); log('ลบแล้ว');
+};
+document.getElementById('btnReset').onclick = ()=>{ if(confirm('รีเซ็ตโครงสร้างทั้งหมด?')) resetFS(); };
+
+/* ---------------- Init ---------------- */
+renderTree();
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Student Dashboard — CMD Tutor</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#111827ee; --text:#e5e7eb; --muted:#94a3b8;
+    --accent:#22c55e; --accent-2:#38bdf8; --border:#1f2937; --card:#0a1124;
+    --mono: ui-monospace, Menlo, Monaco, Consolas, "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", Arial;
+  }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;font-family:var(--sans);background:linear-gradient(180deg,#0b1226,#0f172a 60%,#0b1226);color:var(--text)}
+  .wrap{max-width:1100px;margin:auto;padding:24px}
+  h1{margin:.4em 0}
+  .grid{display:grid;gap:16px}
+  .grid.cols-2{grid-template-columns:1.4fr 1fr}
+  @media (max-width:900px){.grid.cols-2{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,#0d1327,#0a1021);border:1px solid var(--border);border-radius:18px;padding:18px;box-shadow:0 8px 30px #0006}
+  .muted{color:var(--muted)}
+  .badge{display:inline-flex;gap:8px;align-items:center;background:#052e1a;border:1px solid #134e4a;color:#a7f3d0;padding:6px 10px;border-radius:999px;font-size:12px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid #1f2937;background:#07122a;color:#93c5fd}
+  .progress-bar{background:#1f2937;border-radius:999px;overflow:hidden;height:20px}
+  .progress-fill{background:var(--accent);height:100%;transition:width .4s ease}
+  canvas{width:100%;height:180px;background:#0a1124;border-radius:10px}
+  .badge-item{display:inline-block;margin:4px;padding:8px 12px;border-radius:12px;background:#1e293b;border:1px solid #334155}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">แดชบอร์ดผู้เรียน</span>
+  <h1>📊 Student Dashboard <span class="pill">CMD Tutor</span></h1>
+
+  <div class="grid cols-2">
+    <!-- Stats -->
+    <div class="card">
+      <h3>ความคืบหน้า</h3>
+      <div id="stats">—</div>
+      <h4 style="margin-top:12px">เป้าหมายรายวัน</h4>
+      <div class="progress-bar">
+        <div id="goalProgress" class="progress-fill" style="width:0%"></div>
+      </div>
+      <p class="muted" id="goalText">—</p>
+      <h4 style="margin-top:16px">กราฟการฝึก (7 วัน)</h4>
+      <canvas id="chart"></canvas>
+    </div>
+
+    <!-- Badges -->
+    <div class="card">
+      <h3>แบดจ์ที่ได้รับ</h3>
+      <div id="badges">—</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const K = {
+  STATS:'cmdTutorStats',
+  BADGES:'cmdTutorBadges',
+  HISTORY:'cmdTutorHistory'
+};
+
+function loadStats(){
+  try{
+    const s = JSON.parse(localStorage.getItem(K.STATS) || '{}');
+    const mins = Math.floor((s.seconds||0)/60);
+    const cmds = s.commands||0;
+    const daily = s.dailyGoal||15;
+    document.getElementById('stats').innerHTML =
+      `เวลาฝึกสะสม: <b>${mins}</b> นาที<br>
+       คำสั่งที่ลองใช้ทั้งหมด: <b>${cmds}</b>`;
+    // Progress
+    const progress = Math.min(100, Math.round((cmds % daily)/daily*100));
+    document.getElementById('goalProgress').style.width = progress + '%';
+    document.getElementById('goalText').textContent = `วันนี้ทำได้ ${cmds % daily} / ${daily} คำสั่ง`;
+  }catch(e){
+    document.getElementById('stats').textContent = '—';
+  }
+}
+
+function loadBadges(){
+  try{
+    const b = JSON.parse(localStorage.getItem(K.BADGES) || '[]');
+    if(b.length===0){document.getElementById('badges').textContent='ยังไม่มี';return;}
+    document.getElementById('badges').innerHTML = b.map(x=>`<div class="badge-item">${x}</div>`).join('');
+  }catch(e){
+    document.getElementById('badges').textContent = '—';
+  }
+}
+
+function drawChart(){
+  const canvas = document.getElementById('chart');
+  const ctx = canvas.getContext('2d');
+  const hist = JSON.parse(localStorage.getItem(K.HISTORY) || '[]');
+  const days = Array.from({length:7},(_,i)=>{
+    const d = new Date(); d.setDate(d.getDate()- (6-i));
+    return d.toLocaleDateString('th-TH',{day:'2-digit',month:'short'});
+  });
+  const counts = days.map(()=>0);
+  hist.forEach(h=>{
+    const d = new Date(h.ts||Date.now());
+    const label = d.toLocaleDateString('th-TH',{day:'2-digit',month:'short'});
+    const idx = days.indexOf(label);
+    if(idx>-1) counts[idx] += h.correct||0;
+  });
+  // Draw
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const W = canvas.width, H = canvas.height;
+  const max = Math.max(...counts,5);
+  const barW = W / (counts.length*1.5);
+  counts.forEach((c,i)=>{
+    const h = (c/max)*(H-20);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(i*(barW*1.5)+barW/2, H-h-10, barW, h);
+    ctx.fillStyle = '#e5e7eb';
+    ctx.textAlign = 'center';
+    ctx.fillText(days[i], i*(barW*1.5)+barW, H-2);
+  });
+}
+
+loadStats();
+loadBadges();
+drawChart();
+</script>
+</body>
+</html>

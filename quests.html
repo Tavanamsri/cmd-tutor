@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🏆 Quest Mode — CMD Tutor</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#111827ee; --text:#e5e7eb; --muted:#94a3b8;
+    --accent:#22c55e; --accent-2:#38bdf8; --border:#1f2937; --card:#0a1124;
+    --mono: ui-monospace, Menlo, Monaco, Consolas, "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", Arial;
+  }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;font-family:var(--sans);background:linear-gradient(180deg,#0b1226,#0f172a 60%,#0b1226);color:var(--text)}
+  .wrap{max-width:1180px;margin:auto;padding:24px}
+  .grid{display:grid;gap:16px}
+  .grid.cols-3{grid-template-columns:repeat(3,1fr)}
+  @media (max-width:980px){.grid.cols-3{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,#0d1327,#0a1021);border:1px solid var(--border);border-radius:18px;padding:18px;box-shadow:0 8px 30px #0006}
+  .muted{color:#94a3b8}
+  .badge{display:inline-flex;gap:8px;align-items:center;background:#052e1a;border:1px solid #134e4a;color:#a7f3d0;padding:6px 10px;border-radius:999px;font-size:12px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid #1f2937;background:#07122a;color:#93c5fd}
+  .quest{position:relative}
+  .quest.lock::after{content:"🔒";position:absolute;top:10px;right:10px;opacity:.7}
+  .quest.lock{opacity:.6;filter:grayscale(1)}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{appearance:none;border:1px solid var(--border);background:#0a0f1f;color:#e5e7eb;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer;transition:.15s;box-shadow:inset 0 -2px #0005}
+  .btn:hover{transform:translateY(-1px);border-color:#334155}
+  .ok{color:#34d399}.no{color:#f87171}
+  ul{margin:0 0 0 20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">โหมดภารกิจ • ออฟไลน์ 100%</span>
+  <h1 style="margin:.4em 0">🏆 Quest Mode <span class="pill">CMD Tutor</span></h1>
+
+  <div class="card" style="margin-bottom:12px">
+    <div class="row">
+      <a class="btn" href="index.html">🏠 หน้าแรก</a>
+      <a class="btn" href="cmd-tutor.html">🚀 ไปฝึกใน Tutor</a>
+      <a class="btn" href="sandbox.html">🗂️ File Sandbox+</a>
+      <button class="btn" id="bonus">🎲 สุ่มภารกิจ 5 นาที</button>
+    </div>
+    <p class="muted" id="demoHint"></p>
+    <div id="bonusOut" class="muted" style="margin-top:6px"></div>
+  </div>
+
+  <div class="grid cols-3" id="qs"></div>
+</div>
+
+<script>
+const DEMO = localStorage.getItem('cmdTutorDemo') === '1';
+document.getElementById('demoHint').textContent = DEMO ? 'โหมดเดโมสดเปิดอยู่: จะไม่โชว์คำว่า “ผ่านแล้ว” จนกว่าจะกดปุ่มตรวจ' : '';
+
+const QUESTS = [
+  {id:'q1',title:'พื้นฐาน (Basic)', req:null,
+    tasks:[
+      'พิมพ์คำสั่ง dir 1 ครั้ง (ดูรายการไฟล์)',
+      'ใช้ cd .. ย้อนกลับ 1 ขั้น',
+      'ใช้ cls ล้างหน้าจอ'
+    ],
+    badge:'Quest-Basic'
+  },
+  {id:'q2',title:'ไฟล์เบื้องต้น (Files)', req:'q1',
+    tasks:[
+      'สร้างโฟลเดอร์ Lab1 ด้วย md',
+      'สร้างไฟล์ hello.txt แล้ว type แสดงผล',
+      'ลบไฟล์นามสกุล .log (จำลอง)'
+    ],
+    badge:'Quest-Files'
+  },
+  {id:'q3',title:'คัดลอก/ย้าย (Copy & Move)', req:'q2',
+    tasks:[
+      'copy a.txt ไปยังโฟลเดอร์ Docs (จำลอง)',
+      'xcopy โฟลเดอร์ C:\\Work ไป D:\\Backup ด้วย /E /I (จำลอง)',
+      'move a.txt ไปยัง Logs (จำลอง)'
+    ],
+    badge:'Quest-Transfer'
+  },
+  {id:'q4',title:'พารามิเตอร์ (Switches)', req:'q3',
+    tasks:[
+      'ใช้ dir /a เพื่อดูไฟล์ซ่อน',
+      'ใช้ dir /o จัดเรียง',
+      'type readme.txt | more เพื่อเลื่อนดูทีละหน้า'
+    ],
+    badge:'Quest-Params'
+  }
+];
+
+const KEY_DONE='cmdTutorQuests';
+function getDone(){ return JSON.parse(localStorage.getItem(KEY_DONE)||'[]'); }
+function setDone(list){ localStorage.setItem(KEY_DONE, JSON.stringify(list)); }
+
+function getState(id){ return JSON.parse(localStorage.getItem('cmdTutorQuestState.'+id)||'{}'); }
+function setState(id,obj){ localStorage.setItem('cmdTutorQuestState.'+id, JSON.stringify(obj)); }
+
+function awardBadge(label){
+  let b = JSON.parse(localStorage.getItem('cmdTutorBadges')||'[]');
+  if(!b.includes(label)){ b.push(label); localStorage.setItem('cmdTutorBadges', JSON.stringify(b)); alert('🏅 ปลดล็อกแบดจ์: '+label); }
+}
+
+function render(){
+  const cont = document.getElementById('qs');
+  cont.innerHTML = '';
+  const done = getDone();
+  QUESTS.forEach(q=>{
+    const unlocked = !q.req || done.includes(q.req);
+    const state = getState(q.id);
+    const total = q.tasks.length;
+    const finished = Object.values(state).filter(Boolean).length;
+    const card = document.createElement('div');
+    card.className = 'card quest' + (unlocked ? '' : ' lock');
+
+    const list = q.tasks.map((t,i)=>{
+      const id = 'task-'+q.id+'-'+i;
+      const checked = !!state[i];
+      return `<li><label style="cursor:pointer"><input type="checkbox" ${checked?'checked':''} data-q="${q.id}" data-i="${i}"> ${t}</label></li>`;
+    }).join('');
+
+    const status = DEMO ? '' : (done.includes(q.id) ? `<span class="ok">ผ่านแล้ว ✅</span>` : `<span class="no">ยังไม่ผ่าน</span>`);
+    card.innerHTML = `
+      <h3 style="margin:0 0 6px">${q.title}</h3>
+      <div class="muted" style="margin-bottom:6px">ความคืบหน้า: ${finished}/${total} ${status}</div>
+      <ul>${list}</ul>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" ${unlocked?'':'disabled'} data-check="${q.id}">ตรวจภารกิจ</button>
+        <button class="btn" ${unlocked?'':'disabled'} data-reset="${q.id}">เริ่มใหม่</button>
+      </div>
+    `;
+    cont.appendChild(card);
+  });
+}
+
+// events: tick & buttons
+document.addEventListener('change', (e)=>{
+  const cb = e.target;
+  if(cb.matches('input[type="checkbox"][data-q]')){
+    const qid = cb.getAttribute('data-q');
+    const idx = cb.getAttribute('data-i');
+    const st = getState(qid);
+    st[idx] = cb.checked;
+    setState(qid, st);
+  }
+});
+
+document.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  if(btn.hasAttribute('data-check')){
+    const id = btn.getAttribute('data-check');
+    const q = QUESTS.find(x=>x.id===id); if(!q) return;
+    const st = getState(id);
+    const ok = q.tasks.every((_,i)=>!!st[i]);
+    if(!ok){ alert('ยังทำไม่ครบทุกข้อในด่านนี้'); return; }
+    const done = getDone();
+    if(!done.includes(id)) done.push(id);
+    setDone(done);
+    awardBadge(q.badge);
+    alert('ผ่านด่าน '+q.title+' แล้ว! ปลดล็อกด่านถัดไป ✅');
+    render();
+  }
+  if(btn.hasAttribute('data-reset')){
+    const id = btn.getAttribute('data-reset');
+    localStorage.removeItem('cmdTutorQuestState.'+id);
+    render();
+  }
+});
+
+// Bonus random activity
+const BONUS = [
+  'สร้าง 3 โฟลเดอร์: LabA, LabB, LabC แล้วใช้ dir ตรวจสอบ',
+  'สร้างไฟล์ notes.txt แล้ว echo + type',
+  'คัดลอกไฟล์ data.csv ไป Docs ด้วย copy',
+  'ย้ายไฟล์ report.txt ไป Logs ด้วย move',
+  'ลบไฟล์ .tmp ทั้งหมด (จำลอง)',
+  'ใช้ dir /a /o เพื่อสำรวจไฟล์ซ่อนและจัดเรียง',
+  'เปลี่ยนชื่อ report1.txt เป็น report-final.txt',
+  'คัดลอกทั้งโฟลเดอร์ด้วย xcopy /E /I',
+  'type readme.txt | more',
+  'ตั้งชื่อหน้าต่างเป็น CLASSROOM ด้วย title'
+];
+document.getElementById('bonus').onclick=()=>{
+  const t = BONUS[Math.floor(Math.random()*BONUS.length)];
+  document.getElementById('bonusOut').textContent = 'ภารกิจ 5 นาที: '+t;
+};
+
+render();
+</script>
+
+</body>
+</html>
